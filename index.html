@@ -1,1 +1,845 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1.0">
+  <title>UniCamillus Physics Trainer</title>
+  <style>
+    :root{
+      color-scheme:dark;
+      font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+    }
+    body{
+      margin:0;
+      min-height:100vh;
+      background:radial-gradient(circle at top,#020617,#000);
+      display:flex;
+      justify-content:center;
+      padding:12px;
+      color:#e5e7eb;
+    }
+    .app{
+      width:100%;
+      max-width:900px;
+      background:#020617f0;
+      border-radius:20px;
+      border:1px solid #1f2937;
+      box-shadow:0 18px 40px rgba(0,0,0,.7);
+      padding:18px 16px 20px;
+    }
+    h1{margin:0 0 4px;font-size:1.4rem;}
+    .sub{margin:0 0 14px;font-size:.85rem;color:#9ca3af;}
 
+    .screen{display:none;}
+    .screen.active{display:block;}
+
+    .card{
+      background:#020617cc;
+      border-radius:14px;
+      border:1px solid #1f2937;
+      padding:12px;
+      margin-bottom:10px;
+    }
+    .row{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;}
+
+    .topic-btn,.level-btn{
+      border-radius:999px;
+      border:1px solid #374151;
+      background:#020617;
+      color:#e5e7eb;
+      padding:6px 10px;
+      font-size:.8rem;
+    }
+    .topic-btn.active,.level-btn.active{
+      background:#22c55e;
+      color:#020617;
+      border-color:#22c55e;
+      font-weight:600;
+    }
+
+    .btn{
+      width:100%;
+      border:none;
+      border-radius:999px;
+      padding:11px;
+      margin-top:10px;
+      font-size:.95rem;
+      font-weight:600;
+      background:#22c55e;
+      color:#020617;
+    }
+    .btn.secondary{
+      background:#020617;
+      color:#e5e7eb;
+      border:1px solid #374151;
+      font-weight:500;
+    }
+    .btn:disabled{
+      background:#1f2937;
+      color:#6b7280;
+    }
+
+    #q-counter{
+      font-size:.8rem;
+      color:#9ca3af;
+      margin-bottom:4px;
+    }
+    #q-topic{
+      font-size:.8rem;
+      color:#9ca3af;
+      text-align:right;
+    }
+    #q-text{
+      margin-top:4px;
+      font-size:1.05rem;
+      line-height:1.5;
+    }
+
+    .opt{
+      width:100%;
+      text-align:left;
+      border-radius:12px;
+      border:1px solid #1f2937;
+      background:#020617;
+      padding:9px 10px;
+      font-size:.9rem;
+      margin-bottom:6px;
+      display:flex;
+      gap:8px;
+    }
+    .opt-letter{
+      font-size:.75rem;
+      color:#9ca3af;
+      margin-top:2px;
+      min-width:16px;
+    }
+    .opt.selected{border-color:#22c55e;}
+    .opt.correct{
+      border-color:#22c55e;
+      background:#22c55e22;
+      color:#bbf7d0;
+    }
+    .opt.wrong{
+      border-color:#f97373;
+      background:#f9737322;
+      color:#fecaca;
+    }
+    .state-tag{
+      margin-left:auto;
+      font-size:.7rem;
+      opacity:.85;
+    }
+
+    .stats{
+      margin-top:6px;
+      font-size:.8rem;
+      color:#9ca3af;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .progress{
+      margin-top:8px;
+      height:6px;
+      border-radius:999px;
+      background:#020617;
+      overflow:hidden;
+    }
+    .bar{
+      height:100%;
+      width:0%;
+      background:#22c55e;
+      transition:width .2s ease;
+    }
+
+    #exp-box{
+      margin-top:8px;
+      font-size:.85rem;
+    }
+
+    .foot{
+      margin-top:10px;
+      font-size:.7rem;
+      color:#6b7280;
+    }
+  </style>
+</head>
+<body>
+<div class="app">
+
+  <h1>UniCamillus Physics Trainer</h1>
+  <p class="sub">ベクトル・運動学・力学・仕事とエネルギー・運動量を10問ずつトレーニング。</p>
+
+  <!-- ホーム画面 -->
+  <div id="screen-home" class="screen active">
+    <div class="card">
+      <p>分野とレベルを選んで「10問テスト開始」を押してください。</p>
+
+      <p style="font-size:.8rem;color:#9ca3af;margin:4px 0 2px;">分野:</p>
+      <div id="topic-row" class="row"></div>
+
+      <p style="font-size:.8rem;color:#9ca3af;margin:8px 0 2px;">レベル:</p>
+      <div id="level-row" class="row"></div>
+    </div>
+    <button class="btn" id="btn-start">10問テスト開始</button>
+  </div>
+
+  <!-- クイズ画面 -->
+  <div id="screen-quiz" class="screen">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;">
+        <span id="q-counter">1 / 10</span>
+        <span id="q-topic"></span>
+      </div>
+      <p id="q-text"></p>
+    </div>
+
+    <div id="opt-wrap"></div>
+
+    <button class="btn" id="btn-submit">回答する</button>
+    <button class="btn" id="btn-next" style="display:none;">次の問題へ</button>
+    <button class="btn secondary" id="btn-home-mid">ホームに戻る（この回は破棄）</button>
+
+    <div class="card" id="exp-card" style="display:none;">
+      <div id="exp-box">
+        <strong>解説</strong>
+        <div id="exp-text"></div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:4px;">
+      <div class="stats">
+        <span id="stat-score">正解数: 0</span>
+        <span id="stat-acc">正答率: 0%</span>
+      </div>
+      <div class="progress"><div id="bar" class="bar"></div></div>
+    </div>
+  </div>
+
+  <!-- 結果画面 -->
+  <div id="screen-result" class="screen">
+    <div class="card">
+      <h2 style="margin:0 0 6px;font-size:1.1rem;">結果</h2>
+      <p id="result-summary" style="margin:0 0 4px;font-size:.95rem;"></p>
+    </div>
+    <button class="btn" id="btn-retry">もう一度 同じ条件でテスト</button>
+    <button class="btn secondary" id="btn-back-home">ホームに戻る</button>
+  </div>
+
+  <p class="foot">
+    このアプリは UniCamillus 医学部レベルの力学（ベクトル〜運動量）を想定した自習用ツールです。
+    成績はサーバーには送信されず、このブラウザ内の一時データのみで扱われます。
+  </p>
+</div>
+
+<script>
+/* ===================== 設定 ===================== */
+const QUESTIONS_PER_SESSION = 10;
+
+const TOPIC_DEFS = {
+  all      : { label:"全範囲" },
+  vectors  : { label:"ベクトル" },
+  kinematics: { label:"運動学" },
+  dynamics : { label:"力学" },
+  work_energy:{ label:"仕事とエネルギー" },
+  momentum : { label:"運動量" }
+};
+
+const LEVEL_DEFS = {
+  all         : { label:"全レベル" },
+  basic       : { label:"基礎" },
+  intermediate: { label:"応用" }
+};
+
+let currentTopic = "all";
+let currentLevel = "all";
+
+let sessionQuestions = [];
+let currentIndex = 0;
+let score = 0;
+
+/* ===================== 問題バンク ===================== */
+/* topic: vectors / kinematics / dynamics / work_energy / momentum */
+/* level: basic / intermediate */
+
+const QUESTION_BANK = [
+
+  /* ------ ベクトル（例：基礎5＋応用5）------ */
+  {
+    id:"vec-1", topic:"vectors", level:"basic",
+    q:"次のうちベクトル量はどれか？",
+    choices:["質量","温度","速さ","速度"],
+    correct:3,
+    exp:"速度は大きさと向きを持つベクトル量。質量・温度・速さはスカラー量。"
+  },
+  {
+    id:"vec-2", topic:"vectors", level:"basic",
+    q:"平面上のベクトルA=(3,4)の大きさはどれか？",
+    choices:["5","7","12","25"],
+    correct:0,
+    exp:"|A|=√(3²+4²)=5。"
+  },
+  {
+    id:"vec-3", topic:"vectors", level:"basic",
+    q:"2つのベクトルが互いに逆向きで大きさが等しいとき，合成ベクトルはどうなるか？",
+    choices:["大きさ2倍","大きさはそのまま","大きさ0","必ず45°方向になる"],
+    correct:2,
+    exp:"向きが反対で大きさが同じなら打ち消し合い，合成は0。"
+  },
+  {
+    id:"vec-4", topic:"vectors", level:"basic",
+    q:"内積 A・B が0となるのはどのときか？",
+    choices:["AとBが同方向のとき","AとBが逆方向のとき","AとBが90°のとき","常に0になる"],
+    correct:2,
+    exp:"内積 A・B = |A||B|cosθ なのでθ=90°のとき0。"
+  },
+  {
+    id:"vec-5", topic:"vectors", level:"basic",
+    q:"単位ベクトルとはどのようなベクトルか？",
+    choices:["成分がすべて1","大きさが1","原点を通る","x成分が0"],
+    correct:1,
+    exp:"単位ベクトルは大きさ1のベクトルで，向きだけを表す。"
+  },
+  {
+    id:"vec-6", topic:"vectors", level:"intermediate",
+    q:"ベクトルA=(ax,ay)，B=(bx,by)の内積 A・B を成分で表した式はどれか？",
+    choices:["ax+ay+bx+by","axbx+ayby","axby+aybx","(ax+bx)(ay+by)"],
+    correct:1,
+    exp:"平面では A・B = axbx + ayby。"
+  },
+  {
+    id:"vec-7", topic:"vectors", level:"intermediate",
+    q:"ベクトルA,Bの合成を図で表すときに用いる作図法はどれか？",
+    choices:["放物線法","三角形法または平行四辺形法","相似三角形法","ニュートン法"],
+    correct:1,
+    exp:"ベクトルの合成は三角形法または平行四辺形法で表す。"
+  },
+  {
+    id:"vec-8", topic:"vectors", level:"intermediate",
+    q:"大きさ10のベクトルをx軸方向の成分8とy軸方向の成分に分解したとき，y成分の大きさは？",
+    choices:["4","6","8","10"],
+    correct:1,
+    exp:"10² = 8² + y² より y=6。"
+  },
+  {
+    id:"vec-9", topic:"vectors", level:"intermediate",
+    q:"|A+B|が|A|+|B|よりも小さくなるのはどのようなときか？",
+    choices:["常にそうなる","AとBが90°のときのみ","AとBのなす角が0°のとき","AとBが同じ向きでないとき"],
+    correct:3,
+    exp:"同じ向きのときだけ|A+B|=|A|+|B|で，それ以外では必ず小さくなる。"
+  },
+  {
+    id:"vec-10", topic:"vectors", level:"intermediate",
+    q:"ベクトルを成分に分解する利点として最も適切なのはどれか？",
+    choices:["ベクトルがスカラーになる","加減算を成分ごとに行える","大きさが必ず1になる","向きを無視できる"],
+    correct:1,
+    exp:"成分に分けると各成分ごとに足し引きでき，計算が簡単になる。"
+  },
+
+  /* ------ 運動学（基礎5＋応用5） ------ */
+  {
+    id:"kin-1", topic:"kinematics", level:"basic",
+    q:"等速直線運動で，速さvと時間tから変位xを求める式として正しいのはどれか？",
+    choices:["x=v/t","x=v·t","x=v²·t","x=v·t²"],
+    correct:1,
+    exp:"等速運動では距離=速さ×時間なので x=v t。"
+  },
+  {
+    id:"kin-2", topic:"kinematics", level:"basic",
+    q:"加速度の単位として正しいのはどれか？",
+    choices:["m/s","m/s²","N","kg·m/s"],
+    correct:1,
+    exp:"加速度は速度の時間変化なので単位は m/s²。"
+  },
+  {
+    id:"kin-3", topic:"kinematics", level:"basic",
+    q:"速度-時間グラフ(v-tグラフ)の傾きは何を表すか？",
+    choices:["変位","加速度","力","運動エネルギー"],
+    correct:1,
+    exp:"v-tグラフの傾きは速度の時間変化＝加速度。"
+  },
+  {
+    id:"kin-4", topic:"kinematics", level:"basic",
+    q:"v-tグラフの下の面積は何を表すか？",
+    choices:["質量","仕事","変位","力"],
+    correct:2,
+    exp:"速度×時間の積は変位になる。"
+  },
+  {
+    id:"kin-5", topic:"kinematics", level:"basic",
+    q:"鉛直上向きに投げ上げられた物体が最高点にあるときの加速度はどうなるか？(空気抵抗無視)",
+    choices:["0","上向き","下向きg","場所によって変わる"],
+    correct:2,
+    exp:"最高点でも重力は働くので加速度は常に下向きg。"
+  },
+  {
+    id:"kin-6", topic:"kinematics", level:"intermediate",
+    q:"等加速度運動で初速度v0，加速度a，時間tのとき速度vを表す式はどれか？",
+    choices:["v=v0+at","v=v0-at²","v=v0·at","v=at²/2"],
+    correct:0,
+    exp:"基本式 v=v0+at。"
+  },
+  {
+    id:"kin-7", topic:"kinematics", level:"intermediate",
+    q:"上式と同じ条件のとき変位xを表す式として正しいものはどれか？",
+    choices:["x=v0 t + 1/2 a t²","x=1/2(v0+v)t","x=v t","すべて正しい"],
+    correct:3,
+    exp:"等加速度運動では x=v0 t + 1/2 a t² かつ x=平均速度×時間 も成り立つ。"
+  },
+  {
+    id:"kin-8", topic:"kinematics", level:"intermediate",
+    q:"瞬間的に速度が0でも加速度が0とは限らない例として適切なのはどれか？",
+    choices:["等速直線運動","最高点に達した投げ上げ運動","静止している物体","等速円運動"],
+    correct:1,
+    exp:"投げ上げ運動の最高点では速度0だが加速度は下向きg。"
+  },
+  {
+    id:"kin-9", topic:"kinematics", level:"intermediate",
+    q:"位置-時間グラフ(x-tグラフ)の傾きは何を表すか？",
+    choices:["位置","速度","加速度","力"],
+    correct:1,
+    exp:"x-tグラフの傾きは速度。"
+  },
+  {
+    id:"kin-10", topic:"kinematics", level:"intermediate",
+    q:"平均速度と平均の速さの関係として正しいものはどれか？",
+    choices:["常に等しい","平均速度の方が常に大きい","平均の速さの方が常に大きい","往復運動では値が異なることがある"],
+    correct:3,
+    exp:"行きと帰りで向きが変わると平均速度は0になることもあり，平均の速さとは異なる。"
+  },
+
+  /* ------ 力学（基礎5＋応用5） ------ */
+  {
+    id:"dyn-1", topic:"dynamics", level:"basic",
+    q:"ニュートンの第2法則を表す式として正しいものはどれか？",
+    choices:["F=mv","F=ma","F=m/g","F=v/t"],
+    correct:1,
+    exp:"力は質量×加速度 F=ma。"
+  },
+  {
+    id:"dyn-2", topic:"dynamics", level:"basic",
+    q:"慣性とは何の性質か？",
+    choices:["物体が速く動こうとする性質","物体が電気を帯びる性質","物体が運動状態を保とうとする性質","物体が必ず静止しようとする性質"],
+    correct:2,
+    exp:"慣性は物体が今の運動状態（静止または等速直線運動）を保とうとする性質。"
+  },
+  {
+    id:"dyn-3", topic:"dynamics", level:"basic",
+    q:"斜面上の物体に働く法線力Nは何の成分か？",
+    choices:["重力の斜面に平行な成分","重力の斜面に垂直な成分","摩擦力","張力"],
+    correct:1,
+    exp:"法線力は接触面に垂直な方向で，重力の垂直成分を支える。"
+  },
+  {
+    id:"dyn-4", topic:"dynamics", level:"basic",
+    q:"静止している物体に働く力の合力について正しいのはどれか？",
+    choices:["必ず0である","必ず鉛直下向き","必ず水平方向","大きさが一定なら0でなくてもよい"],
+    correct:0,
+    exp:"静止しているとき合力は0。"
+  },
+  {
+    id:"dyn-5", topic:"dynamics", level:"basic",
+    q:"摩擦力の向きとして正しいのはどれか？",
+    choices:["常に進行方向","常に接触面に垂直","相対運動の向きと逆","重力と同じ向き"],
+    correct:2,
+    exp:"摩擦力は接触面に沿って，相対運動の向きと逆を向く。"
+  },
+  {
+    id:"dyn-6", topic:"dynamics", level:"intermediate",
+    q:"ニュートンの第3法則について正しい記述はどれか？",
+    choices:[
+      "作用と反作用は大きさが等しく同じ物体に働く",
+      "作用と反作用は大きさが等しく逆向きで異なる物体に働く",
+      "作用だけが存在し反作用はない",
+      "第2法則と同じ内容である"
+    ],
+    correct:1,
+    exp:"作用反作用の法則：大きさ等しく逆向きの力が互いに別の物体に働く。"
+  },
+  {
+    id:"dyn-7", topic:"dynamics", level:"intermediate",
+    q:"等速円運動をしている物体に必ず働いている力の向きは？",
+    choices:["接線方向","円の外向き","円の中心向き","鉛直上向き"],
+    correct:2,
+    exp:"速度は接線方向だが，向きを変えるための向心力は常に中心向き。"
+  },
+  {
+    id:"dyn-8", topic:"dynamics", level:"intermediate",
+    q:"質量mの物体の重さWと質量・重力加速度の関係として正しいものはどれか？",
+    choices:["W=m/g","W=g/m","W=m g","W=m+g"],
+    correct:2,
+    exp:"重さ（重力）はW=mg。"
+  },
+  {
+    id:"dyn-9", topic:"dynamics", level:"intermediate",
+    q:"最大静止摩擦力が法線力Nに比例するとき，比例定数を何と呼ぶか？",
+    choices:["静止係数","摩擦角","静止摩擦係数","動摩擦係数"],
+    correct:2,
+    exp:"f_s,max=μ_s N の μ_s を静止摩擦係数と呼ぶ。"
+  },
+  {
+    id:"dyn-10", topic:"dynamics", level:"intermediate",
+    q:"合力が0でない物体の運動について正しいのはどれか？",
+    choices:["必ず静止している","等速直線運動をしている","必ず加速度をもつ","運動状態は変化しない"],
+    correct:2,
+    exp:"F≠0ならa≠0で，速度が変化する。"
+  },
+
+  /* ------ 仕事とエネルギー（基礎5＋応用5） ------ */
+  {
+    id:"we-1", topic:"work_energy", level:"basic",
+    q:"力Fと変位dが同じ向きのとき，仕事Wを表す式として正しいのはどれか？",
+    choices:["W=F/d","W=F+d","W=F d","W=F d²"],
+    correct:2,
+    exp:"同じ向きなら W=F d。"
+  },
+  {
+    id:"we-2", topic:"work_energy", level:"basic",
+    q:"高さhにある質量mの物体の重力による位置エネルギーUの式はどれか？(基準は地面)",
+    choices:["U=m h","U=g h","U=m g h","U=m/g h"],
+    correct:2,
+    exp:"重力による位置エネルギーU=mgh。"
+  },
+  {
+    id:"we-3", topic:"work_energy", level:"basic",
+    q:"運動エネルギーKを表す式として正しいのはどれか？",
+    choices:["K=m v","K=1/2 m v²","K=m g h","K=F v"],
+    correct:1,
+    exp:"運動エネルギーK=1/2 m v²。"
+  },
+  {
+    id:"we-4", topic:"work_energy", level:"basic",
+    q:"仕事率（パワー）Pを表す式として正しいのはどれか？",
+    choices:["P=W t","P=W/t","P=F t","P=F/W"],
+    correct:1,
+    exp:"単位時間あたりの仕事なのでP=W/t。"
+  },
+  {
+    id:"we-5", topic:"work_energy", level:"basic",
+    q:"非保存力が働かない系で成り立つ関係として正しいのはどれか？",
+    choices:["運動エネルギーのみ一定","位置エネルギーのみ一定","力が常に0","力学的エネルギー一定"],
+    correct:3,
+    exp:"保存力のみなら運動エネルギー＋位置エネルギー＝一定。"
+  },
+  {
+    id:"we-6", topic:"work_energy", level:"intermediate",
+    q:"ばね定数kの理想ばねを自然長からxだけ伸ばしたとき，ばねに蓄えられる弾性エネルギーUは？",
+    choices:["U=kx","U=1/2 kx²","U=k/x","U=1/2 k²x"],
+    correct:1,
+    exp:"フックの法則に従うばねの弾性エネルギーはU=1/2 kx²。"
+  },
+  {
+    id:"we-7", topic:"work_energy", level:"intermediate",
+    q:"力の向きと逆向きに移動したとき，仕事はどうなるか？",
+    choices:["正","負","0","定まらない"],
+    correct:1,
+    exp:"力と変位のなす角が180°のときcosθ=-1なので仕事は負。"
+  },
+  {
+    id:"we-8", topic:"work_energy", level:"intermediate",
+    q:"物体にされた合力の仕事Wと運動エネルギーの変化ΔKの関係として成り立つのはどれか？",
+    choices:["W=ΔK","W=−ΔK","W=2ΔK","WとΔKに関係はない"],
+    correct:0,
+    exp:"仕事とエネルギーの原理：合力のした仕事は運動エネルギーの増減に等しい。"
+  },
+  {
+    id:"we-9", topic:"work_energy", level:"intermediate",
+    q:"位置xに応じて変化する力F(x)が物体に働くとき，x1からx2への移動でなされる仕事はグラフ上で何に相当するか？",
+    choices:["F-xグラフの傾き","F-xグラフのx1〜x2間の面積","v-tグラフの面積","x-tグラフの傾き"],
+    correct:1,
+    exp:"仕事は積分 W=∫F(x)dx で表され，F-xグラフの面積に相当。"
+  },
+  {
+    id:"we-10", topic:"work_energy", level:"intermediate",
+    q:"摩擦などの非保存力が働くとき，力学的エネルギーはどうなるか？",
+    choices:["必ず増加する","必ず減少する","保存される","増減どちらもあり得るが，一部が熱などに変換される"],
+    correct:3,
+    exp:"非保存力がした仕事は熱などに変わり，力学的エネルギーは一般に保存されない。"
+  },
+
+  /* ------ 運動量（基礎5＋応用5） ------ */
+  {
+    id:"mom-1", topic:"momentum", level:"basic",
+    q:"運動量pを質量mと速度vで表した式として正しいのはどれか？",
+    choices:["p=m+v","p=m/v","p=m v","p=m v²"],
+    correct:2,
+    exp:"運動量p=mv。"
+  },
+  {
+    id:"mom-2", topic:"momentum", level:"basic",
+    q:"力積Iと運動量変化Δpの関係として正しいのはどれか？",
+    choices:["I=Δp","I=−Δp","I=1/2Δp","関係しない"],
+    correct:0,
+    exp:"I=FΔt=Δp。"
+  },
+  {
+    id:"mom-3", topic:"momentum", level:"basic",
+    q:"外力が働かない閉じた系で成り立つ保存則はどれか？",
+    choices:["エネルギー保存則のみ","運動量保存則のみ","運動量保存則とエネルギー保存則","いずれも成り立たない"],
+    correct:2,
+    exp:"外力がなければ運動量も力学的エネルギーも保存される。"
+  },
+  {
+    id:"mom-4", topic:"momentum", level:"basic",
+    q:"完全弾性衝突において保存される量はどれか？",
+    choices:["運動量のみ","運動エネルギーのみ","運動量と運動エネルギーの両方","どちらも保存されない"],
+    correct:2,
+    exp:"完全弾性衝突では運動量も運動エネルギーも保存。"
+  },
+  {
+    id:"mom-5", topic:"momentum", level:"basic",
+    q:"非弾性衝突で一般に成り立たないのはどれか？(外力なし)",
+    choices:["運動量保存","エネルギー保存","質量保存","運動量保存+質量保存"],
+    correct:1,
+    exp:"外力がなければ運動量と質量は保存されるが，運動エネルギーは一部が熱などに変換され保存されない。"
+  },
+  {
+    id:"mom-6", topic:"momentum", level:"intermediate",
+    q:"静止していた大きな台の上で人が前方へ飛び降りたとき，台はどう動くか？(外力は無視)",
+    choices:["人と同じ向きに動く","人と逆向きに動く","全く動かない","上下にのみ振動する"],
+    correct:1,
+    exp:"全体系の運動量0を保つため，人が前方へ運動量をもつと台は逆向きに運動。"
+  },
+  {
+    id:"mom-7", topic:"momentum", level:"intermediate",
+    q:"爆発によって複数の破片に分かれたとき，外力が無視できれば重心の運動はどうなるか？",
+    choices:["急に止まる","任意に変化する","爆発前の運動をそのまま続ける","必ず等速円運動になる"],
+    correct:2,
+    exp:"内部でどのような力が働いても外力がなければ重心の運動量は保存される。"
+  },
+  {
+    id:"mom-8", topic:"momentum", level:"intermediate",
+    q:"運動量の単位として正しいものはどれか？",
+    choices:["N","J","kg·m/s","m/s²"],
+    correct:2,
+    exp:"p=mv より単位は kg·m/s。"
+  },
+  {
+    id:"mom-9", topic:"momentum", level:"intermediate",
+    q:"同じ運動量pをもつ物体AとBがある。Aの質量がBより小さいとき，速さについて正しいのはどれか？",
+    choices:["Aの方が速い","Bの方が速い","常に同じ速さ","質量とは無関係"],
+    correct:0,
+    exp:"p=mvが同じならmが小さいほどvは大きい。"
+  },
+  {
+    id:"mom-10", topic:"momentum", level:"intermediate",
+    q:"衝突前後で外力が無視できる系で，運動量保存則が成り立たなくなる原因として適切なのはどれか？",
+    choices:["計算ミス","摩擦の存在","質量の変化","いかなる場合も運動量保存則は破れない"],
+    correct:3,
+    exp:"外力が十分小さい限り運動量保存則は成り立つ。実験では主に測定誤差や外力の影響でずれる。"
+  }
+
+];
+
+/*
+  ★ 各分野を50問に増やしたいとき ★
+  - 上のベクトル/運動学/力学/仕事・エネルギー/運動量のブロックに
+    同じ形式のオブジェクトを追加していけばOK。
+  - topic と level を正しく指定しておけば、
+    ホームで選んだ「分野 × レベル」から自動で抽出される。
+*/
+
+/* ===================== DOM 取得 ===================== */
+const screenHome   = document.getElementById("screen-home");
+const screenQuiz   = document.getElementById("screen-quiz");
+const screenResult = document.getElementById("screen-result");
+
+const topicRow     = document.getElementById("topic-row");
+const levelRow     = document.getElementById("level-row");
+const btnStart     = document.getElementById("btn-start");
+const btnSubmit    = document.getElementById("btn-submit");
+const btnNext      = document.getElementById("btn-next");
+const btnHomeMid   = document.getElementById("btn-home-mid");
+const btnRetry     = document.getElementById("btn-retry");
+const btnBackHome  = document.getElementById("btn-back-home");
+
+const qCounter = document.getElementById("q-counter");
+const qTopic   = document.getElementById("q-topic");
+const qText    = document.getElementById("q-text");
+const optWrap  = document.getElementById("opt-wrap");
+
+const expCard  = document.getElementById("exp-card");
+const expText  = document.getElementById("exp-text");
+
+const statScore= document.getElementById("stat-score");
+const statAcc  = document.getElementById("stat-acc");
+const bar      = document.getElementById("bar");
+
+const resultSummary = document.getElementById("result-summary");
+
+/* ===================== 画面切り替え ===================== */
+function showScreen(name){
+  [screenHome,screenQuiz,screenResult].forEach(s=>s.classList.remove("active"));
+  if(name==="home") screenHome.classList.add("active");
+  if(name==="quiz") screenQuiz.classList.add("active");
+  if(name==="result") screenResult.classList.add("active");
+}
+
+/* ===================== ボタン描画 ===================== */
+function renderTopicButtons(){
+  topicRow.innerHTML = "";
+  Object.keys(TOPIC_DEFS).forEach(key=>{
+    const b=document.createElement("button");
+    b.className="topic-btn"+(key===currentTopic?" active":"");
+    b.textContent=TOPIC_DEFS[key].label;
+    b.onclick=()=>{ currentTopic=key; renderTopicButtons(); };
+    topicRow.appendChild(b);
+  });
+}
+function renderLevelButtons(){
+  levelRow.innerHTML = "";
+  Object.keys(LEVEL_DEFS).forEach(key=>{
+    const b=document.createElement("button");
+    b.className="level-btn"+(key===currentLevel?" active":"");
+    b.textContent=LEVEL_DEFS[key].label;
+    b.onclick=()=>{ currentLevel=key; renderLevelButtons(); };
+    levelRow.appendChild(b);
+  });
+}
+
+/* ===================== クイズ開始 ===================== */
+function startSession(){
+  let pool = QUESTION_BANK.filter(q =>
+    (currentTopic==="all" || q.topic===currentTopic) &&
+    (currentLevel==="all" || q.level===currentLevel)
+  );
+
+  // 条件が厳しすぎて10問未満しかないときは、レベル制限を緩める
+  if(pool.length < QUESTIONS_PER_SESSION){
+    pool = QUESTION_BANK.filter(q =>
+      (currentTopic==="all" || q.topic===currentTopic)
+    );
+  }
+
+  sessionQuestions = shuffle(pool).slice(0,QUESTIONS_PER_SESSION);
+  currentIndex = 0;
+  score = 0;
+
+  showScreen("quiz");
+  renderQuestion();
+}
+
+function renderQuestion(){
+  const q = sessionQuestions[currentIndex];
+  if(!q) return;
+
+  qCounter.textContent = `問題 ${currentIndex+1} / ${QUESTIONS_PER_SESSION}`;
+  const topicLabel = TOPIC_DEFS[q.topic]?.label || "全範囲";
+  const levelLabel = (q.level==="basic"?"基礎":"応用");
+  qTopic.textContent   = `${topicLabel}・${levelLabel}`;
+  qText.textContent    = q.q;
+
+  optWrap.innerHTML = "";
+  q.choices.forEach((text,i)=>{
+    const btn=document.createElement("button");
+    btn.type="button";
+    btn.className="opt";
+    btn.dataset.index=i;
+
+    const letter=document.createElement("span");
+    letter.className="opt-letter";
+    letter.textContent=String.fromCharCode(65+i)+".";
+
+    const label=document.createElement("span");
+    label.textContent=text;
+
+    btn.appendChild(letter);
+    btn.appendChild(label);
+
+    btn.onclick=()=>{
+      if(btnSubmit.style.display==="none") return;
+      Array.from(optWrap.children).forEach(o=>o.classList.remove("selected"));
+      btn.classList.add("selected");
+    };
+
+    optWrap.appendChild(btn);
+  });
+
+  expCard.style.display="none";
+  expText.textContent="";
+
+  const progress = (currentIndex/QUESTIONS_PER_SESSION)*100;
+  bar.style.width = progress+"%";
+
+  statScore.textContent = `正解数: ${score}`;
+  statAcc.textContent   = `正答率: ${currentIndex===0?0:Math.round(score/currentIndex*100)}%`;
+
+  btnSubmit.style.display="block";
+  btnNext.style.display="none";
+}
+
+/* ===================== 回答処理 ===================== */
+btnSubmit.onclick = ()=>{
+  const q = sessionQuestions[currentIndex];
+  const selected = Array.from(optWrap.children).find(o=>o.classList.contains("selected"));
+  if(!selected) return;
+
+  const chosen = Number(selected.dataset.index);
+  const isCorrect = chosen === q.correct;
+  if(isCorrect) score++;
+
+  Array.from(optWrap.children).forEach((btn,i)=>{
+    btn.onclick=null;
+    if(i===q.correct) btn.classList.add("correct");
+    if(i===chosen && i!==q.correct) btn.classList.add("wrong");
+  });
+
+  const tag=document.createElement("span");
+  tag.className="state-tag";
+  tag.textContent = isCorrect ? "正解" : "不正解";
+  selected.appendChild(tag);
+
+  expCard.style.display="block";
+  expText.textContent = q.exp;
+
+  statScore.textContent = `正解数: ${score}`;
+  statAcc.textContent   = `正答率: ${Math.round(score/(currentIndex+1)*100)}%`;
+
+  btnSubmit.style.display="none";
+  btnNext.style.display="block";
+};
+
+btnNext.onclick = ()=>{
+  if(currentIndex < QUESTIONS_PER_SESSION-1){
+    currentIndex++;
+    renderQuestion();
+  }else{
+    finishSession();
+  }
+};
+
+/* ===================== 結果 ===================== */
+function finishSession(){
+  showScreen("result");
+  const percent = Math.round(score/QUESTIONS_PER_SESSION*100);
+
+  const topicLabel = TOPIC_DEFS[currentTopic]?.label || "全範囲";
+  const levelLabel = LEVEL_DEFS[currentLevel]?.label || "全レベル";
+
+  resultSummary.textContent =
+    `${topicLabel}・${levelLabel}：${QUESTIONS_PER_SESSION}問中 ${score}問正解（${percent}%）`;
+}
+
+/* ===================== ユーティリティ ===================== */
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+
+/* ===================== ボタンイベント ===================== */
+btnStart.onclick    = startSession;
+btnRetry.onclick    = startSession;
+btnHomeMid.onclick  = ()=>showScreen("home");
+btnBackHome.onclick = ()=>showScreen("home");
+
+/* 初期化 */
+renderTopicButtons();
+renderLevelButtons();
+
+</script>
+</body>
+</html>
